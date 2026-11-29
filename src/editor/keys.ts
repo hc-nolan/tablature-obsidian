@@ -4,7 +4,7 @@ import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import type { Config, Tuning } from '../core/config';
 import type { Technique } from '../core/staff';
-import { type Action, type ActionResult, applyAction, applyBeats, applyTuning, enterChord, type PickerRequest } from './actions';
+import { type Action, type ActionResult, applyAction, applyMeasureBeats, applyStaffBeats, applyTuning, enterChord, type PickerRequest } from './actions';
 import { modeField, OFF, setMode } from './mode';
 
 export interface KeyInput {
@@ -25,7 +25,7 @@ export interface EditorDeps {
 	getConfig(): Config;
 	pickTuning(options: Tuning[], current: string | null): Promise<Tuning | null>;
 	pickShape(names: string[]): Promise<string | null>;
-	promptBeats(current: number): Promise<number | null>;
+	promptBeats(current: number, scope: 'measure' | 'staff', measures: number): Promise<number | null>;
 	notify(message: string): void;
 	isMac: boolean;
 }
@@ -54,6 +54,7 @@ const TAB_KEYS: Record<string, Action['type']> = {
 	Backspace: 'clearLeft',
 	T: 'pickTuning',
 	B: 'pickBeats',
+	A: 'pickStaffBeats',
 	C: 'pickShape',
 	N: 'newStaff',
 	I: 'swapInstrument',
@@ -129,8 +130,13 @@ async function runRequest(view: EditorView, request: PickerRequest, deps: Editor
 			const tuning = await deps.pickTuning(request.options, request.current);
 			if (tuning) followUp = (state) => applyTuning(state, tuning);
 		} else if (request.kind === 'beats') {
-			const beats = await deps.promptBeats(request.current);
-			if (beats !== null) followUp = (state) => applyBeats(state, beats);
+			const beats = await deps.promptBeats(request.current, request.scope, request.measures);
+			if (beats !== null) {
+				followUp =
+					request.scope === 'staff'
+						? (state) => applyStaffBeats(state, beats)
+						: (state) => applyMeasureBeats(state, beats);
+			}
 		} else {
 			const name = await deps.pickShape(request.names);
 			if (name !== null) followUp = (state) => enterChord(state, name, deps.getConfig());

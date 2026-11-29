@@ -32,6 +32,9 @@ E|------------|------------|
 
 - A staff is at least 2 consecutive lines. Each line has a label of 1 to 4 characters, then `|`, and ends with `|`.
 - Each beat is 3 characters wide, so every measure's width must be a multiple of 3.
+- Measures can be different widths, so a staff can change time signature partway through: a measure of 9 characters after
+  ones of 12 is a 3/4 bar in a 4/4 staff. `B` resizes the current measure, or the measures selected with `v`, and `A`
+  resizes every measure of the staff.
 - The bars must line up on every row. If they don't, tab mode tells you what's wrong rather than editing the staff.
 - A repeat opens with `|:` and closes with `:|`, and `:|:` both closes one and opens the next. The colons belong to
   the bar, so they don't count toward a measure's width.
@@ -51,7 +54,8 @@ E|------------|------------|
 | `Space` | Clear the cell, including any slide or bend |
 | `Backspace` | Clear the previous cell and move onto it |
 | `T` | Change the staff's tuning |
-| `B` | Set the number of beats in every measure of the staff |
+| `B` | Set the beats in the selected measures, or the current one, which is their time signature |
+| `A` | Set the beats in every measure of the staff |
 | `v`, or `Shift`+`←`/`→` | Select measures. After `v`, moving extends the selection; `v` or `Esc` cancels it |
 | `y` or `Ctrl`+`C` (`⌘`+`C` on macOS) | Copy the selected measures, or the current one |
 | `p` or `Ctrl`+`V` (`⌘`+`V` on macOS) | Paste the copied measures after the current one |

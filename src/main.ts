@@ -25,7 +25,7 @@ export default class TablaturePlugin extends Plugin {
 			getConfig: () => this.config,
 			pickTuning: (options, current) => pickTuning(this.app, options, current),
 			pickShape: (names) => pickShape(this.app, names),
-			promptBeats: (current) => promptBeats(this.app, current),
+			promptBeats: (current, scope, measures) => promptBeats(this.app, current, scope, measures),
 			notify: (message) => new Notice(message),
 			isMac: Platform.isMacOS,
 		};

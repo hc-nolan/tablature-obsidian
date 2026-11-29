@@ -11,6 +11,7 @@ import {
 	posToCol,
 	relabel,
 	restring,
+	setMeasuresBeats,
 	setStaffBeats,
 	copyMeasures,
 	pasteMeasures,
@@ -248,6 +249,45 @@ describe('setStaffBeats', () => {
 	it('produces no edits when every measure already has the count', () => {
 		const rows = ['e|---|---|', 'B|---|---|'];
 		expect(setStaffBeats(parsed(rows), 1)).toEqual([]);
+	});
+});
+
+describe('setMeasuresBeats', () => {
+	it('grows one measure on every row, leaving the others alone', () => {
+		const rows = ['e|5--|2--|', 'B|---|---|'];
+		expect(apply(rows, setMeasuresBeats(parsed(rows), 0, 0, 2))).toEqual(['e|5-----|2--|', 'B|------|---|']);
+	});
+
+	it('shrinks one measure by dropping trailing beats, even with content', () => {
+		const rows = ['e|5--2--|---7--|', 'B|------|------|'];
+		expect(apply(rows, setMeasuresBeats(parsed(rows), 0, 0, 1))).toEqual(['e|5--|---7--|', 'B|---|------|']);
+	});
+
+	it('keeps the bars between measures where they were', () => {
+		const rows = ['e|------|5-----|', 'B|------|------|'];
+		const edited = apply(rows, setMeasuresBeats(parsed(rows), 1, 1, 3));
+		expect(edited).toEqual(['e|------|5--------|', 'B|------|---------|']);
+		expect(parsed(edited).measures.map((m) => m.beats)).toEqual([2, 3]);
+	});
+
+	it('gives a range of measures the same count, keeping bars and notes', () => {
+		const rows = ['e|5--|---|2--|7---5-|', 'B|---|---|---|------|'];
+		const edited = apply(rows, setMeasuresBeats(parsed(rows), 1, 2, 2));
+		const staff = parsed(edited);
+		expect(staff.measures.map((m) => m.beats)).toEqual([1, 2, 2, 2]);
+		// The bar between the two resized measures survives, and the measures either side are untouched.
+		expect(staff.rows[0]).toBe('e|5--|------|2-----|7---5-|');
+		expect(copyMeasures(staff, 1, 2)).toEqual(['------|2-----', '------|------']);
+	});
+
+	it('produces no edits when every measure in the range already has the count', () => {
+		const rows = ['e|---|---|', 'B|---|---|'];
+		expect(setMeasuresBeats(parsed(rows), 0, 0, 1)).toEqual([]);
+	});
+
+	it('produces no edits for a measure that is not there', () => {
+		const rows = ['e|---|---|', 'B|---|---|'];
+		expect(setMeasuresBeats(parsed(rows), 4, 4, 2)).toEqual([]);
 	});
 });
 
