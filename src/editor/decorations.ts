@@ -78,7 +78,7 @@ const tabAll = (isMac: boolean): LegendRow[] => [
 			[':', 'repeat'],
 		],
 	},
-	{ group: 'Staff', keys: [['T', 'tuning'], ['B', 'beats'], ['I', 'guitar/bass'], ['N', 'new staff']] },
+	{ group: 'Staff', keys: [['T', 'tuning'], ['B', 'beats'], ['A', 'all measures'], ['I', 'guitar/bass'], ['N', 'new staff']] },
 	{ group: 'Mode', keys: [['C', 'chord'], ['Esc', 'exit'], FEWER] },
 ];
 

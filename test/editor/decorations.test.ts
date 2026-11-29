@@ -49,7 +49,7 @@ describe('legendText', () => {
 			'Move · ←→ hl beat · ↑↓ jk string · {} HL measure',
 			'Edit · 0–9 fret · / \\ slide · b bend · Space clear · ⌫ clear left',
 			'Measures · v ⇧←→ select measures · y Ctrl+C copy · p Ctrl+V paste after · d Del delete · : repeat',
-			'Staff · T tuning · B beats · I guitar/bass · N new staff',
+			'Staff · T tuning · B beats · A all measures · I guitar/bass · N new staff',
 			'Mode · C chord · Esc exit · ? fewer keys',
 		]);
 	});

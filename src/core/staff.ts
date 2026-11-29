@@ -6,6 +6,10 @@ export interface Pos {
 	beat: number;
 }
 
+/**
+ * A measure holds `beats` cells of `BEAT_WIDTH` characters, which is its time signature: measures may differ in width,
+ * so a staff can change time signature partway through.
+ */
 export interface Measure {
 	/** Column of the measure's first cell. */
 	start: number;
@@ -189,25 +193,34 @@ export function toggleTechnique(staff: Staff, stringRow: number, pos: Pos, techn
 	return edit(technique + cell.slice(fret.length + 1).replace(/\D/g, FILLER));
 }
 
-/** Resizes every measure of the staff to `beats`, padding with filler or dropping trailing beats. */
-export function setStaffBeats(staff: Staff, beats: number): LineEdit[] {
-	if (staff.measures.every((measure) => measure.beats === beats)) return [];
-	const first = staff.measures[0] as Measure;
-	const last = staff.measures[staff.measures.length - 1] as Measure;
+/**
+ * Resizes measures `from` to `to` inclusive to `beats`, padding with filler or dropping trailing beats. Measures
+ * outside the range keep their own widths, so measures of 3 and 4 beats put a 3/4 bar next to 4/4 ones.
+ */
+export function setMeasuresBeats(staff: Staff, from: number, to: number, beats: number): LineEdit[] {
+	const span = staff.measures.slice(from, to + 1);
+	if (span.length === 0 || span.every((measure) => measure.beats === beats)) return [];
+	const start = (span[0] as Measure).start;
+	const last = span[span.length - 1] as Measure;
 	const width = beats * BEAT_WIDTH;
 	return staff.rows.map((row, i) => ({
 		row: staff.top + i,
-		from: first.start,
+		from: start,
 		to: last.start + last.beats * BEAT_WIDTH,
-		insert: staff.measures
-			.map(({ start, beats: old }, m) => {
-				const body = row.slice(start, start + Math.min(old * BEAT_WIDTH, width)).padEnd(width, FILLER);
-				// Keep each inner bar as written, repeat colons included.
-				const bar = m + 1 < staff.measures.length ? barText(staff, m + 1) : '';
-				return body + bar;
+		insert: span
+			.map((measure, k) => {
+				const old = Math.min(measure.beats * BEAT_WIDTH, width);
+				const body = row.slice(measure.start, measure.start + old).padEnd(width, FILLER);
+				// Keep each bar between the measures as written, repeat colons included.
+				return body + (from + k < to ? barText(staff, from + k + 1) : '');
 			})
 			.join(''),
 	}));
+}
+
+/** Resizes every measure of the staff to `beats`, padding with filler or dropping trailing beats. */
+export function setStaffBeats(staff: Staff, beats: number): LineEdit[] {
+	return setMeasuresBeats(staff, 0, staff.measures.length - 1, beats);
 }
 
 function barText(staff: Staff, index: number): string {

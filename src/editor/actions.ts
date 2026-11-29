@@ -18,6 +18,7 @@ import {
 	type Pos,
 	relabel,
 	restring,
+	setMeasuresBeats,
 	setStaffBeats,
 	type Staff,
 	type Technique,
@@ -52,6 +53,7 @@ export type Action =
 				| 'clearLeft'
 				| 'pickTuning'
 				| 'pickBeats'
+				| 'pickStaffBeats'
 				| 'pickShape'
 				| 'newStaff'
 				| 'swapInstrument'
@@ -71,7 +73,8 @@ export type Action =
 
 export type PickerRequest =
 	| { kind: 'tuning'; options: Tuning[]; current: string | null }
-	| { kind: 'beats'; current: number }
+	/** The scope is the selected measures, or every measure of the staff. `measures` is how many will change. */
+	| { kind: 'beats'; current: number; scope: 'measure' | 'staff'; measures: number }
 	| { kind: 'shape'; names: string[] };
 
 export interface ActionResult {
@@ -269,7 +272,18 @@ function swapInstrument(state: EditorState, mode: ActiveMode, info: { staff: Sta
 	return editSpec(state, { ...mode, kind: 'tab', chord: null }, info.staff, [result.edit], row, info.pos, false);
 }
 
-export function applyBeats(state: EditorState, beats: number): ActionResult {
+/** Resizes the selected measures, or the cursor's measure with nothing selected, so a staff can change signature. */
+export function applyMeasureBeats(state: EditorState, beats: number): ActionResult {
+	const mode = state.field(modeField);
+	const info = currentStaff(state);
+	if (mode.kind === 'off' || !info) return {};
+	const [from, to] = selectedMeasures(mode, info.staff, info.pos);
+	const edits = setMeasuresBeats(info.staff, from, to, beats);
+	return editSpec(state, mode, info.staff, edits, info.row, info.pos, false);
+}
+
+/** Resizes every measure of the staff, which gives it one time signature throughout. */
+export function applyStaffBeats(state: EditorState, beats: number): ActionResult {
 	const mode = state.field(modeField);
 	const info = currentStaff(state);
 	if (mode.kind === 'off' || !info) return {};
@@ -348,9 +362,17 @@ export function applyAction(
 			return swapInstrument(state, mode, info, config);
 		}
 		case 'pickBeats':
+		case 'pickStaffBeats': {
+			const [from, to] = selectedMeasures(mode, staff, pos);
 			return {
-				request: { kind: 'beats', current: (staff.measures[pos.measure] as Measure).beats },
+				request: {
+					kind: 'beats',
+					scope: action.type === 'pickStaffBeats' ? 'staff' : 'measure',
+					measures: action.type === 'pickStaffBeats' ? staff.measures.length : to - from + 1,
+					current: (staff.measures[pos.measure] as Measure).beats,
+				},
 			};
+		}
 		case 'pickShape': {
 			const names = Object.keys(availableShapes(staff, config)).sort();
 			if (names.length === 0) return { notice: 'No chord shapes fit this staff.' };

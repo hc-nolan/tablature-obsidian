@@ -41,12 +41,19 @@ const MOVEMENT: [string, Action['type']][] = [
 ];
 
 describe('resolveKey in tab mode', () => {
+	// Capitals are how this keymap spells shifted keys, so they resolve the same with or without the flag.
+	it('resolves a shifted capital to its own action', () => {
+		expect(resolveKey('tab', input('B', { shift: true }))).toEqual(action('pickBeats'));
+		expect(resolveKey('tab', input('A', { shift: true }))).toEqual(action('pickStaffBeats'));
+	});
+
 	it.each<[string, Action['type']]>([
 		...MOVEMENT,
 		[' ', 'clear'],
 		['Backspace', 'clearLeft'],
 		['T', 'pickTuning'],
 		['B', 'pickBeats'],
+		['A', 'pickStaffBeats'],
 		['C', 'pickShape'],
 		['N', 'newStaff'],
 		['I', 'swapInstrument'],
@@ -207,13 +214,14 @@ describe('with a real editor', () => {
 		return view;
 	}
 
-	function press(target: EditorView, key: string): KeyboardEvent {
-		const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+	function press(target: EditorView, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+		const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
 		target.contentDOM.dispatchEvent(event);
 		return event;
 	}
 
 	const SIX = ['```', ...['e', 'B', 'G', 'D', 'A', 'E'].map((l) => `${l}|---|`), '```'];
+	const WIDE = ['```', 'e|------------|------------|', 'B|------------|------------|', '```'];
 	const DROP: Tuning = { name: 'Drop D', strings: ['D', 'A', 'D', 'G', 'B', 'e'] };
 	const settle = () => new Promise((resolve) => window.setTimeout(resolve, 0));
 
@@ -294,16 +302,47 @@ describe('with a real editor', () => {
 		expect(v.state.field(modeField).kind).toBe('chord');
 	});
 
-	it('applies a beat count from the prompt', async () => {
-		const d = deps({ promptBeats: () => Promise.resolve(2) });
-		const v = mount(d);
-		runAction(v, { type: 'pickBeats' }, d);
+	it('applies a beat count from the prompt to every measure', async () => {
+		const promptBeats = vi.fn(() => Promise.resolve(2));
+		const d = deps({ promptBeats });
+		const v = mount(d, WIDE);
+		runAction(v, { type: 'pickStaffBeats' }, d);
 		await settle();
+		expect(promptBeats).toHaveBeenCalledWith(4, 'staff', 2);
 		expect(v.state.doc.line(2).text).toBe('e|------|------|');
 		const d3 = deps({ promptBeats: () => Promise.resolve(3) });
-		runAction(v, { type: 'pickBeats' }, d3);
+		runAction(v, { type: 'pickStaffBeats' }, d3);
 		await settle();
 		expect(v.state.doc.line(2).text).toBe('e|---------|---------|');
+	});
+
+	it('resizes only the cursor measure on shift+B', async () => {
+		const promptBeats = vi.fn(() => Promise.resolve(2));
+		const v = mount(deps({ promptBeats }), WIDE);
+		press(v, 'B', { shiftKey: true });
+		await settle();
+		expect(promptBeats).toHaveBeenCalledWith(4, 'measure', 1);
+		expect(v.state.doc.line(2).text).toBe('e|------|------------|');
+	});
+
+	it('resizes every selected measure on shift+B', async () => {
+		const promptBeats = vi.fn(() => Promise.resolve(2));
+		const v = mount(deps({ promptBeats }), WIDE);
+		press(v, 'v');
+		press(v, 'L', { shiftKey: true });
+		press(v, 'B', { shiftKey: true });
+		await settle();
+		expect(promptBeats).toHaveBeenCalledWith(4, 'measure', 2);
+		expect(v.state.doc.line(2).text).toBe('e|------|------|');
+	});
+
+	it('resizes every measure on shift+A', async () => {
+		const promptBeats = vi.fn(() => Promise.resolve(2));
+		const v = mount(deps({ promptBeats }), WIDE);
+		press(v, 'A', { shiftKey: true });
+		await settle();
+		expect(promptBeats).toHaveBeenCalledWith(4, 'staff', 2);
+		expect(v.state.doc.line(2).text).toBe('e|------|------|');
 	});
 
 	it('pastes what an earlier copy action copied', () => {

@@ -38,13 +38,15 @@ class BeatsModal extends Modal {
 	constructor(
 		app: App,
 		private readonly current: number,
+		private readonly range: 'measure' | 'staff',
+		private readonly measures: number,
 		private readonly resolve: (beats: number | null) => void,
 	) {
 		super(app);
 	}
 
 	onOpen(): void {
-		this.setTitle('Beats per measure');
+		this.setTitle(this.title());
 		let value = String(this.current);
 		const submit = (): void => {
 			const beats = parseBeatCount(value);
@@ -75,6 +77,11 @@ class BeatsModal extends Modal {
 		this.contentEl.empty();
 		this.resolve(null);
 	}
+
+	private title(): string {
+		if (this.range === 'staff') return 'Beats per measure';
+		return this.measures > 1 ? `Beats in these ${this.measures} measures` : 'Beats in this measure';
+	}
 }
 
 export function pickTuning(app: App, options: Tuning[], current: string | null): Promise<Tuning | null> {
@@ -86,6 +93,6 @@ export function pickShape(app: App, names: string[]): Promise<string | null> {
 	return new Promise((resolve) => new ChoiceModal(app, names, (name) => name, resolve).open());
 }
 
-export function promptBeats(app: App, current: number): Promise<number | null> {
-	return new Promise((resolve) => new BeatsModal(app, current, resolve).open());
+export function promptBeats(app: App, current: number, scope: 'measure' | 'staff', measures: number): Promise<number | null> {
+	return new Promise((resolve) => new BeatsModal(app, current, scope, measures, resolve).open());
 }

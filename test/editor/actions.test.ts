@@ -1,7 +1,7 @@
 import { EditorSelection } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../../src/core/config';
-import { type Action, applyAction, applyBeats, applyTuning, enterAt, enterChord, insertStaff } from '../../src/editor/actions';
+import { type Action, applyAction, applyMeasureBeats, applyStaffBeats, applyTuning, enterAt, enterChord, insertStaff } from '../../src/editor/actions';
 import { buildDecorations } from '../../src/editor/decorations';
 import { currentStaff, modeField } from '../../src/editor/mode';
 import { applyResult, cursor, digits, DOC, domEl, lines, makeState, run, runUndo, STAFF, tabState } from './helpers';
@@ -224,19 +224,56 @@ describe('pickers', () => {
 
 	it('requests beats, starting from the current measure', () => {
 		const { request } = applyAction(tabState(DOC, 1, 9), { type: 'pickBeats' }, DEFAULT_CONFIG);
-		expect(request).toEqual({ kind: 'beats', current: 2 });
+		expect(request).toEqual({ kind: 'beats', current: 2, scope: 'measure', measures: 1 });
+	});
+
+	it('requests beats for the selected measures', () => {
+		let state = run(tabState(DOC, 1, 9), 'toggleSelect');
+		state = run(state, 'prevMeasure');
+		const { request } = applyAction(state, { type: 'pickBeats' }, DEFAULT_CONFIG);
+		expect(request).toEqual({ kind: 'beats', current: 2, scope: 'measure', measures: 2 });
+	});
+
+	it('requests beats for the whole staff', () => {
+		const { request } = applyAction(tabState(DOC, 1, 9), { type: 'pickStaffBeats' }, DEFAULT_CONFIG);
+		expect(request).toEqual({ kind: 'beats', current: 2, scope: 'staff', measures: 2 });
 	});
 });
 
-describe('applyBeats', () => {
+describe('applyMeasureBeats', () => {
+	// Measures of different widths are how a staff changes time signature.
+	const MIXED_BEATS = ['```tab', 'e|------------|------------|', 'B|------------|------------|', '```'];
+
+	it('resizes only the cursor measure', () => {
+		const state = applyResult(tabState(MIXED_BEATS, 1, 5), applyMeasureBeats(tabState(MIXED_BEATS, 1, 5), 2));
+		expect(lines(state).slice(1, 3)).toEqual(['e|------|------------|', 'B|------|------------|']);
+		expect(cursor(state)).toEqual({ row: 1, col: 5 });
+	});
+
+	it('resizes a later measure and keeps the earlier one', () => {
+		const state = applyResult(tabState(MIXED_BEATS, 1, 15), applyMeasureBeats(tabState(MIXED_BEATS, 1, 15), 3));
+		expect(lines(state).slice(1, 3)).toEqual(['e|------------|---------|', 'B|------------|---------|']);
+	});
+
+	it('resizes every selected measure and leaves the rest alone', () => {
+		const doc = ['```tab', 'e|------|------------|---|', 'B|------|------------|---|', '```'];
+		let state = run(tabState(doc, 1, 9), 'toggleSelect');
+		state = run(state, 'selectNextMeasure');
+		state = applyResult(state, applyMeasureBeats(state, 2));
+		expect(lines(state).slice(1, 3)).toEqual(['e|------|------|------|', 'B|------|------|------|']);
+		expect(state.field(modeField)).toMatchObject({ kind: 'tab', selectFrom: null });
+	});
+});
+
+describe('applyStaffBeats', () => {
 	it('clamps the cursor when the measures shrink', () => {
-		const state = applyResult(tabState(DOC, 2, 5), applyBeats(tabState(DOC, 2, 5), 1));
+		const state = applyResult(tabState(DOC, 2, 5), applyStaffBeats(tabState(DOC, 2, 5), 1));
 		expect(lines(state).slice(1, 3)).toEqual(['e|---|---|', 'B|---|---|']);
 		expect(cursor(state)).toEqual({ row: 2, col: 2 });
 	});
 
 	it('keeps the cursor on the same position when the measures grow', () => {
-		const state = applyResult(tabState(DOC, 1, 12), applyBeats(tabState(DOC, 1, 12), 3));
+		const state = applyResult(tabState(DOC, 1, 12), applyStaffBeats(tabState(DOC, 1, 12), 3));
 		expect(cursor(state)).toEqual({ row: 1, col: 15 });
 		expect(lines(state)[1]).toBe('e|---------|---------|');
 	});
@@ -288,6 +325,14 @@ describe('copy and paste', () => {
 		const start = tabState(NOTED, 1, 2);
 		const pasted = applyResult(start, applyAction(start, { type: 'paste' }, DEFAULT_CONFIG, ['1--', '---']));
 		expect(lines(runUndo(pasted))).toEqual(NOTED);
+	});
+
+	it('pastes a measure of another width, keeping the bars lined up', () => {
+		const SHORT = ['```tab', 'e|------|9--|', 'B|------|---|', '```'];
+		const { copied } = applyAction(tabState(SHORT, 1, 9), { type: 'copy' }, DEFAULT_CONFIG);
+		const at = run(tabState(SHORT, 1, 9), 'prevMeasure');
+		const state = applyResult(at, applyAction(at, { type: 'paste' }, DEFAULT_CONFIG, copied));
+		expect(lines(state).slice(1, 3)).toEqual(['e|------|9--|9--|', 'B|------|---|---|']);
 	});
 
 	it('deletes the current measure and stays on the measure that takes its place', () => {
