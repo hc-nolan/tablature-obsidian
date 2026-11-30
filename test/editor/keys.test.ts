@@ -88,7 +88,7 @@ describe('resolveKey in tab mode', () => {
 		expect(resolveKey('tab', input(digit))).toEqual({ kind: 'action', action: { type: 'digit', digit } });
 	});
 
-	it.each(['/', '\\', 'b'])('%s marks a slide or bend', (technique) => {
+	it.each(['/', '\\', 'b', 'o'])('%s marks a technique', (technique) => {
 		expect(resolveKey('tab', input(technique))).toEqual({ kind: 'action', action: { type: 'technique', technique } });
 		expect(resolveKey('chord', input(technique))).toEqual({ kind: 'swallow' });
 	});

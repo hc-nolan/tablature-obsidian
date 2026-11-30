@@ -47,7 +47,7 @@ describe('legendText', () => {
 		const text = legendText(run(tabState(DOC, 1, 2), 'toggleKeys'));
 		expect(text.split('\n')).toEqual([
 			'Move · ←→ hl beat · ↑↓ jk string · {} HL measure',
-			'Edit · 0–9 fret · / \\ slide · b bend · Space clear · ⌫ clear left',
+			'Edit · 0–9 fret · / \\ slide · b bend · o hammer/pull · Space clear · ⌫ clear left',
 			'Measures · v ⇧←→ select measures · y Ctrl+C copy · p Ctrl+V paste after · d Del delete · : repeat',
 			'Staff · T tuning · B beats · A all measures · I guitar/bass · N new staff',
 			'Mode · C chord · Esc exit · ? fewer keys',

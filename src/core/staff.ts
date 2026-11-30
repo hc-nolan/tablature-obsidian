@@ -133,13 +133,20 @@ const MAX_BEATS = 128;
 const FILLER = '-';
 const TENS_DIGIT = /^[12]$/;
 
-/** Writes `content` over the whole cell, clearing any slide or bend left from the fret it replaces. */
+/** Writes `content` over the whole cell, clearing any technique left from the fret it replaces. */
 export function cellEdit(staff: Staff, stringRow: number, pos: Pos, content: string): LineEdit {
 	const from = posToCol(staff, pos);
 	return { row: staff.top + stringRow, from, to: from + BEAT_WIDTH, insert: content.padEnd(BEAT_WIDTH, FILLER) };
 }
 
-const TECHNIQUE = /^[/\\b]$/;
+const TECHNIQUE = /^[/\\bhp]$/;
+const LEGATO = /^[hp]$/;
+
+/** A hammer-on goes up to its target, a pull-off down. A target at the same fret keeps `current`. */
+function legatoMark(fret: number, target: number | undefined, current = 'h'): string {
+	if (target === undefined || target === fret) return current;
+	return target > fret ? 'h' : 'p';
+}
 
 export function writeFret(
 	staff: Staff,
@@ -150,9 +157,13 @@ export function writeFret(
 ): { edit: LineEdit; pending: boolean } {
 	const from = posToCol(staff, pos);
 	const cell = (staff.rows[stringRow] as string).slice(from, from + BEAT_WIDTH);
-	// A single-digit fret leaves room for its slide or bend target: 7b9.
+	// A single-digit fret leaves room for its technique's target: 7b9.
 	if (/^\d$/.test(cell[0] ?? '') && TECHNIQUE.test(cell[1] ?? '') && cell[2] === FILLER) {
-		return { edit: { row: staff.top + stringRow, from: from + 2, to: from + 3, insert: digit }, pending: false };
+		const mark = cell[1] as string;
+		// The target decides between a hammer-on and a pull-off: 5h7, 7p5.
+		const insert = LEGATO.test(mark) ? legatoMark(Number(cell[0]), Number(digit), mark) + digit : digit;
+		const at = from + 3 - insert.length;
+		return { edit: { row: staff.top + stringRow, from: at, to: from + 3, insert }, pending: false };
 	}
 	const existing = cell[0] ?? '';
 	if (pending && TENS_DIGIT.test(existing) && cell[1] === FILLER) {
@@ -169,10 +180,11 @@ export function clearCell(staff: Staff, stringRow: number, pos: Pos): LineEdit {
 }
 
 /**
- * Slide up, slide down, or bend. It follows the fret in the same cell, so it takes no extra beat. A single-digit fret
- * has room for the target (7b9); a double-digit one doesn't (13b).
+ * Slide up, slide down, bend, or `o` for a hammer-on or pull-off. It follows the fret in the same cell, so it takes no
+ * extra beat. A single-digit fret has room for the target (7b9); a double-digit one doesn't (13b). `o` writes `h` or
+ * `p`, going by the target, or by the next fret on the string when there's no room for one.
  */
-export type Technique = '/' | '\\' | 'b';
+export type Technique = '/' | '\\' | 'b' | 'o';
 
 export type TechniqueResult = { ok: true; edit: LineEdit } | { ok: false; problem: string };
 
@@ -181,16 +193,20 @@ export function toggleTechnique(staff: Staff, stringRow: number, pos: Pos, techn
 	const from = posToCol(staff, pos);
 	const cell = (staff.rows[stringRow] as string).slice(from, from + BEAT_WIDTH);
 	const fret = /^\d{1,2}/.exec(cell)?.[0];
-	if (!fret) return { ok: false, problem: 'Write a fret first, then add a slide or bend to it.' };
+	if (!fret) return { ok: false, problem: 'Write a fret first, then add a technique to it.' };
 	const at = from + fret.length;
 	const edit = (insert: string): TechniqueResult => ({
 		ok: true,
 		edit: { row: staff.top + stringRow, from: at, to: from + BEAT_WIDTH, insert },
 	});
-	const mark = cell[fret.length];
-	if (mark === technique) return edit(FILLER.repeat(BEAT_WIDTH - fret.length));
-	// Switching between slide and bend keeps the target.
-	return edit(technique + cell.slice(fret.length + 1).replace(/\D/g, FILLER));
+	const mark = cell[fret.length] ?? '';
+	const legato = technique === 'o';
+	if (mark === technique || (legato && LEGATO.test(mark))) return edit(FILLER.repeat(BEAT_WIDTH - fret.length));
+	// Switching techniques keeps the target.
+	const target = cell.slice(fret.length + 1).replace(/\D/g, FILLER);
+	if (!legato) return edit(technique + target);
+	const next = /\d+/.exec(/\d/.test(target) ? target : (staff.rows[stringRow] as string).slice(from + BEAT_WIDTH))?.[0];
+	return edit(legatoMark(Number(fret), next === undefined ? undefined : Number(next)) + target);
 }
 
 /**

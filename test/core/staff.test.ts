@@ -20,6 +20,7 @@ import {
 	toggleRepeat,
 	toggleTechnique,
 	type Staff,
+	type Technique,
 	staffLabelsLowToHigh,
 	writeFret,
 } from '../../src/core/staff';
@@ -199,6 +200,16 @@ describe('writeFret', () => {
 		const { edit, pending } = writeFret(on(row), 0, pos, '9', true);
 		expect(apply([row], [edit])[0]).toBe(`e|7${mark}9------|`);
 		expect(pending).toBe(false);
+	});
+
+	it.each([
+		['e|5h-------|', '7', 'e|5h7------|'],
+		['e|5h-------|', '3', 'e|5p3------|'],
+		['e|7p-------|', '9', 'e|7h9------|'],
+		['e|7p-------|', '7', 'e|7p7------|'],
+	])('picks a hammer-on or pull-off from the target: %s then %s', (row, digit, expected) => {
+		const { edit } = writeFret(on(row), 0, pos, digit, false);
+		expect(apply([row], [edit])[0]).toBe(expected);
 	});
 
 	it.each(['e|7b9------|', 'e|13b------|'])('replaces a marked fret that has no room for a target: %s', (row) => {
@@ -579,12 +590,12 @@ describe('repeats', () => {
 describe('toggleTechnique', () => {
 	const pos = { measure: 0, beat: 0 };
 	const rows = (row: string): string[] => [row, 'B|------|'];
-	const toggled = (row: string, technique: '/' | '\\' | 'b', at = pos): string | { problem: string } => {
+	const toggled = (row: string, technique: Technique, at = pos): string | { problem: string } => {
 		const result = toggleTechnique(parsed(rows(row)), 0, at, technique);
 		return result.ok ? (apply(rows(row), [result.edit])[0] as string) : { problem: result.problem };
 	};
 
-	it.each<['/' | '\\' | 'b', string]>([
+	it.each<[Technique, string]>([
 		['/', 'e|5/-7--|'],
 		['\\', 'e|5\\-7--|'],
 		['b', 'e|5b-7--|'],
@@ -610,8 +621,29 @@ describe('toggleTechnique', () => {
 		expect(toggled('e|5--7--|', '/', { measure: 0, beat: 1 })).toBe('e|5--7/-|');
 	});
 
+	it.each([
+		['e|5--7--|', 'e|5h-7--|'],
+		['e|7--5--|', 'e|7p-5--|'],
+		['e|5-----|', 'e|5h----|'],
+		['e|12-14-|', 'e|12h14-|'],
+		['e|12-10-|', 'e|12p10-|'],
+	])('o marks %s as a hammer-on or pull-off by the next fret', (row, expected) => {
+		expect(toggled(row, 'o')).toBe(expected);
+	});
+
+	it('o removes a hammer-on or pull-off and its target', () => {
+		expect(toggled('e|5h7---|', 'o')).toBe('e|5-----|');
+		expect(toggled('e|12p---|', 'o')).toBe('e|12----|');
+	});
+
+	it('o switches from a slide by its target, and back', () => {
+		expect(toggled('e|7/5---|', 'o')).toBe('e|7p5---|');
+		expect(toggled('e|5/7---|', 'o')).toBe('e|5h7---|');
+		expect(toggled('e|7p5---|', '\\')).toBe('e|7\\5---|');
+	});
+
 	it('needs a fret on the cell', () => {
-		expect(toggled('e|------|', '/')).toMatchObject({ problem: 'Write a fret first, then add a slide or bend to it.' });
-		expect(toggled('e|x-----|', 'b')).toMatchObject({ problem: 'Write a fret first, then add a slide or bend to it.' });
+		expect(toggled('e|------|', '/')).toMatchObject({ problem: 'Write a fret first, then add a technique to it.' });
+		expect(toggled('e|x-----|', 'b')).toMatchObject({ problem: 'Write a fret first, then add a technique to it.' });
 	});
 });

@@ -51,7 +51,8 @@ E|------------|------------|
 | `j` or `↓`, `k` or `↑` | Next or previous string, continuing into the next or previous staff |
 | `0`–`9` | Write a fret. A `1` or `2` followed by another digit makes a double-digit fret |
 | `/`, `\`, `b` | Slide up, slide down or bend from the fret. It shares the fret's beat, so it adds no time. After a single-digit fret, the next digit is the target: `7b9`, `5/7`. A double-digit fret has no room, so it's just marked: `13b`. Press again to remove it |
-| `Space` | Clear the cell, including any slide or bend |
+| `o` | Hammer-on or pull-off, written `h` or `p`. It works like a slide, and the target decides which: `5h7`, `7p5`. A double-digit fret goes by the next fret on the string: `12h` before a 14, `12p` before a 10. Press again to remove it |
+| `Space` | Clear the cell, including any slide, bend, hammer-on or pull-off |
 | `Backspace` | Clear the previous cell and move onto it |
 | `T` | Change the staff's tuning |
 | `B` | Set the beats in the selected measures, or the current one, which is their time signature |

@@ -67,7 +67,7 @@ const MOVE: LegendRow = { group: 'Move', keys: [['←→ hl', 'beat'], ['↑↓ 
 const TAB_ESSENTIALS: KeyHint[] = [['Space', 'clear'], ['C', 'chord'], ['Esc', 'exit'], MORE];
 const tabAll = (isMac: boolean): LegendRow[] => [
 	MOVE,
-	{ group: 'Edit', keys: [['0–9', 'fret'], ['/ \\', 'slide'], ['b', 'bend'], ['Space', 'clear'], ['⌫', 'clear left']] },
+	{ group: 'Edit', keys: [['0–9', 'fret'], ['/ \\', 'slide'], ['b', 'bend'], ['o', 'hammer/pull'], ['Space', 'clear'], ['⌫', 'clear left']] },
 	{
 		group: 'Measures',
 		keys: [
