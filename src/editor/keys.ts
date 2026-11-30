@@ -66,7 +66,7 @@ const TAB_KEYS: Record<string, Action['type']> = {
 	':': 'toggleRepeat',
 };
 
-const TECHNIQUES: Technique[] = ['/', '\\', 'b'];
+const TECHNIQUES: Technique[] = ['/', '\\', 'b', 'o'];
 
 const CHORD_KEYS: Record<string, Action['type']> = {
 	...MOVEMENT,
